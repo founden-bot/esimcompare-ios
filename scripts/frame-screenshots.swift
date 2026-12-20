@@ -1,0 +1,81 @@
+// App Store screenshots with a headline: each raw simulator capture (1320 x 2868) set on the brand lime with one line
+// of near-black text above it, the store's 6.9" size. Usage: frame-screenshots <raw dir> <out dir>
+// Captions by file-name prefix; brand: lime #CDFD02 only as a fill, black text on it (site-config generationNotes).
+import CoreGraphics
+import CoreText
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+let captions: [String: String] = [
+    "01": "Every travel eSIM,\ncompared",
+    "02": "The best-value plan\nfor your trip",
+    "03": "Live prices and\ndiscount codes",
+    "04": "Pick your days\nand your data",
+]
+let W = 1320, H = 2868
+let space = CGColorSpace(name: CGColorSpace.sRGB)!
+let lime = CGColor(srgbRed: 0xCD / 255, green: 0xFD / 255, blue: 0x02 / 255, alpha: 1)
+let ink = CGColor(srgbRed: 0x0F / 255, green: 0x17 / 255, blue: 0x2A / 255, alpha: 1)
+
+func load(_ url: URL) -> CGImage? {
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    return CGImageSourceCreateImageAtIndex(src, 0, nil)
+}
+
+let inDir = URL(fileURLWithPath: CommandLine.arguments[1])
+let outDir = URL(fileURLWithPath: CommandLine.arguments[2])
+try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+let files = try FileManager.default.contentsOfDirectory(atPath: inDir.path).filter { $0.hasSuffix(".png") }.sorted()
+for name in files {
+    guard let caption = captions[String(name.prefix(2))], let shot = load(inDir.appendingPathComponent(name)) else { continue }
+    let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    ctx.setFillColor(lime)
+    ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+
+    // Headline: centred, two lines, in the system's bold face.
+    let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, 104, nil)!
+    let para: CTParagraphStyle = {
+        var align = CTTextAlignment.center
+        var spacing: CGFloat = 1.05
+        let settings = [
+            CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: &align),
+            CTParagraphStyleSetting(spec: .lineHeightMultiple, valueSize: MemoryLayout<CGFloat>.size, value: &spacing),
+        ]
+        return CTParagraphStyleCreate(settings, settings.count)
+    }()
+    let text = NSAttributedString(string: caption, attributes: [
+        NSAttributedString.Key(kCTFontAttributeName as String): font,
+        NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
+        NSAttributedString.Key(kCTParagraphStyleAttributeName as String): para,
+    ])
+    let setter = CTFramesetterCreateWithAttributedString(text)
+    let textBox = CGRect(x: 80, y: CGFloat(H) - 540, width: CGFloat(W) - 160, height: 420)
+    let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), CGPath(rect: textBox, transform: nil), nil)
+    CTFrameDraw(frame, ctx)
+
+    // The app screen below, scaled, with rounded corners and a soft shadow.
+    let scale: CGFloat = 0.80
+    let sw = CGFloat(shot.width) * scale * CGFloat(W) / CGFloat(shot.width) / 1.0
+    let sh = CGFloat(shot.height) * sw / CGFloat(shot.width)
+    let rect = CGRect(x: (CGFloat(W) - sw) / 2, y: CGFloat(H) - 600 - sh, width: sw, height: sh)
+    let radius: CGFloat = 80
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 60, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.28))
+    ctx.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+    ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+    ctx.fillPath()
+    ctx.restoreGState()
+    ctx.saveGState()
+    ctx.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+    ctx.clip()
+    ctx.draw(shot, in: rect)
+    ctx.restoreGState()
+
+    let out = outDir.appendingPathComponent(name)
+    let dest = CGImageDestinationCreateWithURL(out as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
+    precondition(CGImageDestinationFinalize(dest))
+    print("framed \(name)")
+}

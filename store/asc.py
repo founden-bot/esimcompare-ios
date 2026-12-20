@@ -5,7 +5,7 @@ Usage: asc.py <step> [args]   (FOUNDEN_BACKEND_URL, FOUNDEN_COMPANY_ID, FOUNDEN_
   info                    the app, its appInfo and its 1.0 version ids
   listing                 category, age rating, content rights, subtitle, privacy URL, description, keywords, URLs
   price                   free, in every territory
-  screenshots <dir>       uploads the PNGs in <dir> (sorted) to the 6.9"/6.7" iPhone slot of en-US
+  screenshots <dir>       uploads the PNGs in <dir> (sorted; the release's store-*.png, captioned) to the 6.9"/6.7" iPhone slot of en-US
   build <build number>    attaches that processed build to version 1.0
   review <phone>          review contact details + notes
   locales                 the English storefront listings beyond en-US (listing.json "locales"), each with its own keywords

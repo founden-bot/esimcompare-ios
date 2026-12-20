@@ -37,10 +37,14 @@ jobs:
           ls -la build/ESIMCompare.ipa
       - name: Screenshots
         run: ./scripts/screenshots.sh
+      - name: Captioned App Store screenshots
+        run: |
+          swift scripts/frame-screenshots.swift build/screenshots build/store
+          for f in build/store/*.png; do mv "$f" "build/store/store-$(basename "$f")"; done
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${GITHUB_RUN_NUMBER}" build/ESIMCompare.ipa build/screenshots/*.png \
+          gh release create "build-${GITHUB_RUN_NUMBER}" build/ESIMCompare.ipa build/screenshots/*.png build/store/*.png \
             Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
             --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER} and App Store screenshots."
