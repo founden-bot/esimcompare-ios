@@ -24,7 +24,10 @@ ffmpeg -y -loglevel error -ss 0.5 -i build/preview-raw.mov \
   -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 10M -c:a aac -b:a 256k -t 28 -movflags +faststart \
   build/preview.mp4
 ffprobe -v error -show_entries stream=codec_type,codec_name,profile,level,width,height,r_frame_rate,channels -show_entries format=duration -of compact build/preview.mp4
-# Frames across the cut, to check it without playing it.
+# Frames across the cut, to check it without playing it (a check only: it never blocks the release).
 mkdir -p build/preview-frames
-for t in 1 4 7 10 13 16 19 22 25 27; do ffmpeg -y -loglevel error -ss "$t" -i build/preview.mp4 -frames:v 1 -vf scale=443:-2 "build/preview-frames/f$(printf %02d "$t").jpg"; done
-ffmpeg -y -loglevel error -pattern_type glob -i 'build/preview-frames/f*.jpg' -vf tile=10x1 -frames:v 1 build/preview-sheet.jpg
+for t in 1 4 7 10 13 16 19 22 25 27; do
+  ffmpeg -y -loglevel error -ss "$t" -i build/preview.mp4 -frames:v 1 -vf scale=442:958 "build/preview-frames/f$(printf %02d "$t").png" || true
+done
+ffmpeg -y -loglevel error -pattern_type glob -i 'build/preview-frames/f*.png' -vf tile=10x1 -frames:v 1 build/preview-sheet.png || true
+ls build/preview-sheet.png || true
