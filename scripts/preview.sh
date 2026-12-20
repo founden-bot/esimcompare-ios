@@ -1,6 +1,7 @@
 #!/bin/bash
 # App Store app preview (iPhone 6.9"/6.7": 886 x 1920, 30 fps, 28 s, stereo AAC), recorded from the real app
-# playing its -demoTour on the simulator that screenshots.sh booted and installed. The app is launched first and
+# playing its -demoTour on the simulator that screenshots.sh booted and installed. The simulator writes a frame only when
+# the screen changes, so the picture ends with the tour; its last frame is held 3 s and the silent track ends with it. The app is launched first and
 # recording starts once its destination list is up, so the preview opens on the app, not on a launch screen.
 set -euo pipefail
 DEVICE=$(xcrun simctl list devices booted -j | python3 -c '
@@ -20,14 +21,15 @@ sleep 2
 ls -la build/preview-raw.mov
 ffmpeg -y -loglevel error -ss 0.5 -i build/preview-raw.mov \
   -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100 \
-  -vf "scale=886:1920:force_original_aspect_ratio=increase,crop=886:1920,fps=30" \
-  -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 10M -c:a aac -b:a 256k -t 28 -movflags +faststart \
+  -vf "scale=886:1920:force_original_aspect_ratio=increase,crop=886:1920,fps=30,tpad=stop_mode=clone:stop_duration=3" \
+  -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 10M -c:a aac -b:a 256k -shortest -t 28 -movflags +faststart \
   build/preview.mp4
-ffprobe -v error -show_entries stream=codec_type,codec_name,profile,level,width,height,r_frame_rate,channels -show_entries format=duration -of compact build/preview.mp4
+ffprobe -v error -show_entries stream=codec_type,codec_name,profile,level,width,height,r_frame_rate,channels,duration -show_entries format=duration -of compact build/preview.mp4
 # Frames across the cut, to check it without playing it (a check only: it never blocks the release).
 mkdir -p build/preview-frames
-for t in 1 4 7 10 13 16 19 22 25 27; do
-  ffmpeg -y -loglevel error -ss "$t" -i build/preview.mp4 -frames:v 1 -vf scale=442:958 "build/preview-frames/f$(printf %02d "$t").png" || true
+DUR=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv=p=0 build/preview.mp4 || echo 20)
+for t in $(python3 -c "d=float('$DUR'); print(' '.join(str(round(d*i/10+0.5,1)) for i in range(10)))"); do
+  ffmpeg -y -loglevel error -ss "$t" -i build/preview.mp4 -frames:v 1 -vf scale=442:958 "build/preview-frames/f$(printf %05.1f "$t").png" || true
 done
 ffmpeg -y -loglevel error -pattern_type glob -i 'build/preview-frames/f*.png' -vf tile=10x1 -frames:v 1 build/preview-sheet.png || true
 ls build/preview-sheet.png || true
