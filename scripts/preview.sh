@@ -24,6 +24,11 @@ ffmpeg -y -loglevel error -ss 0.5 -i build/preview-raw.mov \
   -vf "scale=886:1920:force_original_aspect_ratio=increase,crop=886:1920,fps=30,tpad=stop_mode=clone:stop_duration=3" \
   -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 10M -c:a aac -b:a 256k -shortest -t 28 -movflags +faststart \
   build/preview.mp4
+# End the silent track exactly with the picture (the encoder leaves it a fraction of a second longer).
+VLEN=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv=p=0 build/preview.mp4)
+ffmpeg -y -loglevel error -i build/preview.mp4 -c copy -t "$VLEN" -movflags +faststart build/preview-cut.mp4 && mv build/preview-cut.mp4 build/preview.mp4
+# Check the frames (preview-sheet.png) for system banners before uploading: build 10 caught a simulator
+# "Ready for Apple Intelligence" notification over its first seconds, which App Review refuses; record again if one shows.
 ffprobe -v error -show_entries stream=codec_type,codec_name,profile,level,width,height,r_frame_rate,channels,duration -show_entries format=duration -of compact build/preview.mp4
 # Frames across the cut, to check it without playing it (a check only: it never blocks the release).
 mkdir -p build/preview-frames
