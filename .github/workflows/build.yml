@@ -37,8 +37,11 @@ jobs:
           ls -la build/ESIMCompare.ipa
       - name: Screenshots
         run: ./scripts/screenshots.sh
-      - name: App preview video
-        run: ./scripts/preview.sh
+      - name: App preview video (two takes; a simulator system banner can land in either, keep the clean one)
+        run: |
+          sleep 45
+          ./scripts/preview.sh -a
+          ./scripts/preview.sh -b
       - name: Captioned App Store screenshots
         run: |
           swift scripts/frame-screenshots.swift build/screenshots build/store
@@ -48,5 +51,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${GITHUB_RUN_NUMBER}" build/ESIMCompare.ipa build/screenshots/*.png build/store/*.png \
-            build/preview.mp4 $(ls build/preview-sheet.png 2>/dev/null) Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
+            build/preview-a.mp4 build/preview-b.mp4 $(ls build/preview-sheet-*.png 2>/dev/null) Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
             --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER}, its App Store screenshots and app preview."
