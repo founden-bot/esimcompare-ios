@@ -56,7 +56,7 @@ struct DestinationsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Where are you travelling?")
                             .font(.title2.weight(.bold))
-                        Text("Compare travel eSIM data plans from dozens of sellers, cheapest for your trip first, with live prices.")
+                        Text("Compare travel eSIM data plans from dozens of sellers for your exact trip, with live prices and discount codes.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
