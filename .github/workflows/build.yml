@@ -1,0 +1,45 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: ./scripts/select-xcode.sh
+      - name: Tools
+        run: brew install xcodegen
+      - name: App icon
+        run: swift scripts/make-icon.swift Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+      - name: Project
+        run: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"${GITHUB_RUN_NUMBER}\"/" project.yml
+          xcodegen generate
+      - name: API reachable as the app
+        run: |
+          curl -s -o /dev/null -w "destinations %{http_code}\n" -A "eSIMCompare-iOS/1.0 (co.esimcompare.app)" https://esimcompare.co/api/v1/destinations
+          curl -s -o /dev/null -w "holiday-picks %{http_code}\n" -A "eSIMCompare-iOS/1.0 (co.esimcompare.app)" "https://esimcompare.co/api/v1/holiday-picks?destination=japan&days=7&gb=5&client=ios"
+      - name: Archive (unsigned; the Founden build door signs it for the App Store)
+        run: |
+          xcodebuild -project ESIMCompare.xcodeproj -scheme ESIMCompare -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath build/ESIMCompare.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO | tail -20
+          mkdir -p build/Payload
+          cp -R build/ESIMCompare.xcarchive/Products/Applications/ESIMCompare.app build/Payload/
+          (cd build && zip -qry ESIMCompare.ipa Payload)
+          ls -la build/ESIMCompare.ipa
+      - name: Screenshots
+        run: ./scripts/screenshots.sh
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${GITHUB_RUN_NUMBER}" build/ESIMCompare.ipa build/screenshots/*.png \
+            Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
+            --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER} and App Store screenshots."

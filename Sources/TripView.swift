@@ -1,0 +1,248 @@
+import SwiftUI
+import UIKit
+
+struct TripView: View {
+    let destination: Destination
+    @State var days: Int
+    @State var gb: Int
+    @EnvironmentObject private var store: TripStore
+    @State private var result: Comparison?
+    @State private var loading = false
+    @State private var failure: String?
+
+    init(destination: Destination, days: Int, gb: Int) {
+        self.destination = destination
+        _days = State(initialValue: days)
+        _gb = State(initialValue: gb)
+    }
+
+    private let dataOptions = [1, 3, 5, 10, 20, 50]
+    private var request: String { "\(destination.slug)|\(days)|\(gb)" }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                tripControls
+                if loading && result == nil {
+                    loadingCard
+                } else if let failure, result == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(failure).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                } else if let result {
+                    results(result)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 32)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("\(destination.flag) \(destination.name)")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    if store.isSaved(destination) { store.remove(destination) }
+                    else { store.save(SavedTrip(destination: destination, days: days, gb: gb)) }
+                } label: {
+                    Image(systemName: store.isSaved(destination) ? "bookmark.fill" : "bookmark")
+                }
+                .accessibilityLabel(store.isSaved(destination) ? "Remove saved trip" : "Save this trip")
+            }
+        }
+        .task(id: request) {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if Task.isCancelled { return }
+            await load()
+            if store.isSaved(destination) { store.save(SavedTrip(destination: destination, days: days, gb: gb)) }
+        }
+    }
+
+    private var tripControls: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Stepper(value: $days, in: 1...90) {
+                HStack {
+                    Text("Trip length")
+                    Spacer()
+                    Text("\(days) \(days == 1 ? "day" : "days")").font(.body.monospacedDigit().weight(.semibold))
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Data you need")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(dataOptions, id: \.self) { option in
+                            Button { gb = option } label: {
+                                Text("\(option) GB")
+                                    .font(.subheadline.monospacedDigit())
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(gb == option ? Brand.lime : Color(.secondarySystemBackground), in: Capsule())
+                                    .foregroundStyle(.black)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(gb == option ? .isSelected : [])
+                        }
+                    }
+                }
+                Text("Maps, messages and some browsing use about 0.5 GB a day; video and hotspot use far more.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding()
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.top, 8)
+    }
+
+    private var loadingCard: some View {
+        VStack(spacing: 12) {
+            ForEach(0..<3, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Brand.lime.opacity(0.18))
+                    .frame(height: 120)
+            }
+        }
+        .accessibilityLabel("Comparing plans")
+    }
+
+    @ViewBuilder
+    private func results(_ r: Comparison) -> some View {
+        if r.picks.isEmpty && r.cheapest.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("No plan covers \(gb) GB for \(days) days in \(r.destination) right now.")
+                    .font(.headline)
+                Text("Try less data or a shorter trip.").foregroundStyle(.secondary)
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else {
+            if !r.picks.isEmpty {
+                sectionTitle("Best value for your trip")
+                ForEach(Array(r.picks.enumerated()), id: \.element.id) { index, plan in
+                    PlanCard(plan: plan, highlight: index == 0)
+                }
+            }
+            if !r.cheapest.isEmpty {
+                sectionTitle("More plans that fit, cheapest first")
+                ForEach(r.cheapest) { plan in
+                    PlanCard(plan: plan, highlight: false)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(r.plansCompared.formatted()) plans from \(r.providersCompared) sellers compared for \(r.destination). Prices in US dollars as each seller states them, with the day each was checked.")
+                Text(Brand.partnerLine)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.top, 4)
+        }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.headline).padding(.top, 6)
+    }
+
+    private func load() async {
+        loading = true
+        failure = nil
+        do {
+            result = try await API.compare(destination, days: days, gb: gb)
+        } catch {
+            if !(error is CancellationError) { failure = error.localizedDescription }
+        }
+        loading = false
+    }
+}
+
+struct PlanCard: View {
+    let plan: Plan
+    let highlight: Bool
+    @Environment(\.openURL) private var openURL
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(plan.provider).font(.headline)
+                    Text("\(plan.data) · \(plan.validityDays) days")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(price(plan.shownPrice))
+                        .font(.title3.monospacedDigit().weight(.bold))
+                    if plan.payUsd != nil, plan.payUsd != plan.priceUsd {
+                        Text(price(plan.priceUsd)).font(.caption.monospacedDigit()).strikethrough().foregroundStyle(.secondary)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if let perGb = plan.pricePerGb, perGb > 0 {
+                    detail("dollarsign.circle", "\(price(perGb)) per GB")
+                }
+                if let network = plan.network, !network.isEmpty {
+                    detail("antenna.radiowaves.left.and.right", network)
+                }
+                if let speed = plan.speedPolicy, !speed.isEmpty {
+                    detail("speedometer", speed)
+                }
+                if plan.priceIsEstimate, let note = plan.priceNote {
+                    detail("info.circle", note)
+                }
+                if let checked = plan.checked {
+                    detail("checkmark.seal", "Price checked \(checked)")
+                }
+            }
+            if let code = plan.code {
+                HStack(spacing: 8) {
+                    Image(systemName: "tag")
+                    Text(plan.codeAutoApplied ? "Discount applied through this link" : "Code \(code)\(plan.codeOff.map { ", \($0)" } ?? "")")
+                        .font(.subheadline)
+                    Spacer()
+                    if !plan.codeAutoApplied {
+                        Button(copied ? "Copied" : "Copy") {
+                            UIPasteboard.general.string = code
+                            copied = true
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .padding(10)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            Button {
+                openURL(plan.buyURL)
+            } label: {
+                Text("View deal at \(plan.provider)")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Brand.lime, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding()
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(highlight ? Brand.ink : Color.clear, lineWidth: 1.5)
+        )
+    }
+
+    private func detail(_ symbol: String, _ text: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    private func price(_ value: Double) -> String {
+        value.formatted(.currency(code: "USD").precision(.fractionLength(2)))
+    }
+}
