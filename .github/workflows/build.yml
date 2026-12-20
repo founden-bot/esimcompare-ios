@@ -2,6 +2,7 @@ name: build
 on:
   push:
     branches: [main]
+    paths-ignore: ["store/**", "README.md"]
   workflow_dispatch:
 permissions:
   contents: write

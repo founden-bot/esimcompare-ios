@@ -8,6 +8,7 @@ Usage: asc.py <step> [args]   (FOUNDEN_BACKEND_URL, FOUNDEN_COMPANY_ID, FOUNDEN_
   screenshots <dir>       uploads the PNGs in <dir> (sorted) to the 6.9"/6.7" iPhone slot of en-US
   build <build number>    attaches that processed build to version 1.0
   review <phone>          review contact details + notes
+  locales                 the English storefront listings beyond en-US (listing.json "locales"), each with its own keywords
   submit                  submits version 1.0 for review
 The listing text lives in listing.json beside this file.
 """
@@ -151,6 +152,27 @@ def review(phone):
     print("review details set")
 
 
+def locales():
+    _, info, version = ids()
+    have_info = {l["attributes"]["locale"]: l["id"] for l in call("GET", f"v1/appInfos/{info}/appInfoLocalizations")["data"]}
+    have_ver = {l["attributes"]["locale"]: l["id"] for l in call("GET", f"v1/appStoreVersions/{version}/appStoreVersionLocalizations")["data"]}
+    for locale, extra in META.get("locales", {}).items():
+        info_attrs = {"name": META["name"], "subtitle": META["subtitle"], "privacyPolicyUrl": META["privacyPolicyUrl"]}
+        if locale in have_info:
+            call("PATCH", f"v1/appInfoLocalizations/{have_info[locale]}", {"data": {"type": "appInfoLocalizations", "id": have_info[locale], "attributes": info_attrs}})
+        else:
+            call("POST", "v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": locale, **info_attrs},
+                 "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info}}}}})
+        ver_attrs = {"description": META["description"], "keywords": extra["keywords"],
+                     "promotionalText": extra["promotionalText"], "supportUrl": META["supportUrl"], "marketingUrl": META["marketingUrl"]}
+        if locale in have_ver:
+            call("PATCH", f"v1/appStoreVersionLocalizations/{have_ver[locale]}", {"data": {"type": "appStoreVersionLocalizations", "id": have_ver[locale], "attributes": ver_attrs}})
+        else:
+            call("POST", "v1/appStoreVersionLocalizations", {"data": {"type": "appStoreVersionLocalizations", "attributes": {"locale": locale, **ver_attrs},
+                 "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}})
+        print("locale", locale)
+
+
 def submit():
     app, _, version = ids()
     sub = call("POST", "v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
@@ -176,5 +198,7 @@ if __name__ == "__main__":
         build(sys.argv[2])
     elif step == "review":
         review(sys.argv[2])
+    elif step == "locales":
+        locales()
     elif step == "submit":
         submit()

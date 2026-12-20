@@ -8,5 +8,19 @@
   "marketingUrl": "https://esimcompare.co",
   "privacyPolicyUrl": "https://esimcompare.co/legal/privacy",
   "copyright": "2026 O-mega Enterprise, Inc.",
-  "reviewNotes": "No account or sign-in is needed. Pick a destination (for example Japan), set trip length and data, and the app lists matching eSIM plans from our live catalogue at esimcompare.co. 'View deal' opens the plan's page on esimcompare.co in Safari, where the traveller continues to the seller to buy. The app collects no data."
+  "reviewNotes": "No account or sign-in is needed. Pick a destination (for example Japan), set trip length and data, and the app lists matching eSIM plans from our live catalogue at esimcompare.co. 'View deal' opens the plan's page on esimcompare.co in Safari, where the traveller continues to the seller to buy. The app collects no data.",
+  "locales": {
+    "en-GB": {
+      "keywords": "esim,roaming,abroad,data,prepaid,cheap,japan,usa,europe,spain,turkey,dubai,trip,holiday,mobile",
+      "promotionalText": "Travelling over the holidays? See the cheapest eSIM for your destination, trip length and data, with live prices and discount codes from dozens of sellers."
+    },
+    "en-AU": {
+      "keywords": "esim,roaming,overseas,data,prepaid,cheap,japan,bali,thailand,usa,europe,nz,trip,holiday,mobile",
+      "promotionalText": "Heading overseas these holidays? See the cheapest eSIM for your destination, trip length and data, with live prices and discount codes from dozens of sellers."
+    },
+    "en-CA": {
+      "keywords": "esim,roaming,international,data,prepaid,cheap,usa,mexico,japan,europe,cuba,trip,vacation,mobile",
+      "promotionalText": "Travelling for the holidays? See the cheapest eSIM for your destination, trip length and data, with live prices and discount codes from dozens of sellers."
+    }
+  }
 }
