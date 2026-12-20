@@ -120,7 +120,7 @@ struct DestinationsView: View {
         .task { if all.isEmpty { await load() } }
         .task {
             guard demoTour else { return }
-            await pause(2.5)
+            await pause(5.0)
             for ch in "Japan" {
                 query.append(ch)
                 await pause(0.22)

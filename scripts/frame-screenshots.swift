@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 
 let captions: [String: String] = [
     "01": "Every travel eSIM,\ncompared",
-    "02": "The best-value plan\nfor your trip",
+    "02": "Our picks for\nyour exact trip",
     "03": "Live prices and\ndiscount codes",
     "04": "Pick your days\nand your data",
 ]

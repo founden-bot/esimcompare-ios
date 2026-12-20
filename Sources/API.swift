@@ -54,6 +54,7 @@ enum API {
         let picks = (j["recommended_picks"] as? [[String: Any]] ?? []).compactMap(Plan.init)
         let pickIDs = Set(picks.map(\.id))
         let cheapest = (j["cheapest_plans"] as? [[String: Any]] ?? []).compactMap(Plan.init).filter { !pickIDs.contains($0.id) }
+            .sorted { $0.shownPrice < $1.shownPrice }  // cheapest by the price the traveller pays, code included
         return Comparison(
             destination: (j["country"] as? String) ?? destination.name,
             picks: picks,

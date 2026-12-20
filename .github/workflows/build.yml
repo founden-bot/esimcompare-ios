@@ -48,5 +48,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${GITHUB_RUN_NUMBER}" build/ESIMCompare.ipa build/screenshots/*.png build/store/*.png \
-            build/preview.mp4 build/preview-frame-12s.png Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
+            build/preview.mp4 build/preview-sheet.jpg Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
             --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER}, its App Store screenshots and app preview."

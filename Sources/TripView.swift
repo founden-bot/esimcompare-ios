@@ -35,6 +35,16 @@ struct TripView: View {
                     .padding()
                 } else if let result {
                     results(result)
+                        .opacity(loading ? 0.35 : 1)
+                        .overlay(alignment: .top) {
+                            if loading {
+                                ProgressView("Updating prices")
+                                    .padding(.horizontal, 16).padding(.vertical, 10)
+                                    .background(.regularMaterial, in: Capsule())
+                                    .padding(.top, 40)
+                            }
+                        }
+                        .animation(.easeInOut(duration: 0.2), value: loading)
                 }
             }
             .padding(.horizontal)
@@ -44,12 +54,12 @@ struct TripView: View {
             guard demoTour else { return }
             await pause(4.5)
             withAnimation { gb = 10 }
-            await pause(3.0)
+            await pause(4.5)
             for _ in 0..<3 {
                 days += 1
                 await pause(0.35)
             }
-            await pause(3.0)
+            await pause(4.0)
             withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo("more", anchor: .top) }
             await pause(4.0)
             withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo("top", anchor: .top) }
@@ -139,7 +149,7 @@ struct TripView: View {
             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         } else {
             if !r.picks.isEmpty {
-                sectionTitle("Best value for your trip")
+                sectionTitle("Our picks for your trip")
                 ForEach(Array(r.picks.enumerated()), id: \.element.id) { index, plan in
                     PlanCard(plan: plan, highlight: index == 0)
                 }
