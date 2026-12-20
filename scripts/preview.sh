@@ -37,5 +37,5 @@ DUR=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv
 for t in $(python3 -c "d=float('$DUR'); print(' '.join(str(round(d*i/10+0.5,1)) for i in range(10)))"); do
   ffmpeg -y -loglevel error -ss "$t" -i build/preview$TAKE.mp4 -frames:v 1 -vf scale=442:958 "build/preview-frames$TAKE/f$(printf %05.1f "$t").png" || true
 done
-ffmpeg -y -loglevel error -pattern_type glob -i 'build/preview-frames$TAKE/f*.png' -vf tile=10x1 -frames:v 1 build/preview-sheet$TAKE.png || true
+ffmpeg -y -loglevel error -pattern_type glob -i "build/preview-frames$TAKE/f*.png" -vf tile=10x1 -frames:v 1 build/preview-sheet$TAKE.png || true
 ls build/preview-sheet$TAKE.png || true
