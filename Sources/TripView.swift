@@ -39,6 +39,7 @@ struct TripView: View {
             .padding(.bottom, 32)
         }
         .background(Color(.systemGroupedBackground))
+        .refreshable { await load() }
         .navigationTitle("\(destination.flag) \(destination.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -131,6 +132,19 @@ struct TripView: View {
                 ForEach(r.cheapest) { plan in
                     PlanCard(plan: plan, highlight: false)
                 }
+            }
+            if let page = r.destinationPage {
+                Link(destination: page) {
+                    HStack {
+                        Text("See every plan for \(r.destination)")
+                            .font(.body.weight(.semibold))
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                    }
+                    .padding()
+                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .foregroundStyle(Brand.ink)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(r.plansCompared.formatted()) plans from \(r.providersCompared) sellers compared for \(r.destination). Prices in US dollars as each seller states them, with the day each was checked.")
