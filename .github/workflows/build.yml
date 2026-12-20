@@ -15,7 +15,7 @@ jobs:
       - name: Select Xcode
         run: ./scripts/select-xcode.sh
       - name: Tools
-        run: brew install xcodegen
+        run: brew install xcodegen ffmpeg
       - name: App icon
         run: swift scripts/make-icon.swift Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Project
@@ -37,6 +37,8 @@ jobs:
           ls -la build/ESIMCompare.ipa
       - name: Screenshots
         run: ./scripts/screenshots.sh
+      - name: App preview video
+        run: ./scripts/preview.sh
       - name: Captioned App Store screenshots
         run: |
           swift scripts/frame-screenshots.swift build/screenshots build/store
@@ -46,5 +48,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${GITHUB_RUN_NUMBER}" build/ESIMCompare.ipa build/screenshots/*.png build/store/*.png \
-            Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
-            --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER} and App Store screenshots."
+            build/preview.mp4 build/preview-frame-12s.png Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
+            --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER}, its App Store screenshots and app preview."

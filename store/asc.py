@@ -125,6 +125,31 @@ def screenshots(folder, display="APP_IPHONE_67"):
         print("uploaded", name)
 
 
+def preview(path, display="IPHONE_67"):
+    """The app preview video (886 x 1920, 15-30 s) for the iPhone 6.9"/6.7" set, replacing any earlier one."""
+    _, _, version = ids()
+    loc = next(l for l in call("GET", f"v1/appStoreVersions/{version}/appStoreVersionLocalizations")["data"] if l["attributes"]["locale"] == "en-US")
+    sets = call("GET", f"v1/appStoreVersionLocalizations/{loc['id']}/appPreviewSets")["data"]
+    s = next((x for x in sets if x["attributes"]["previewType"] == display), None)
+    if s is None:
+        s = call("POST", "v1/appPreviewSets", {"data": {"type": "appPreviewSets", "attributes": {"previewType": display},
+             "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"]}}}}})["data"]
+    for old in call("GET", f"v1/appPreviewSets/{s['id']}/appPreviews")["data"]:
+        call("DELETE", f"v1/appPreviews/{old['id']}")
+    data = open(path, "rb").read()
+    name = os.path.basename(path)
+    prev = call("POST", "v1/appPreviews", {"data": {"type": "appPreviews", "attributes": {"fileName": name, "fileSize": len(data), "mimeType": "video/mp4"},
+           "relationships": {"appPreviewSet": {"data": {"type": "appPreviewSets", "id": s["id"]}}}}})["data"]
+    for op in prev["attributes"]["uploadOperations"]:
+        part = data[op["offset"]:op["offset"] + op["length"]]
+        req = urllib.request.Request(op["url"], data=part, method=op["method"],
+                                     headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
+        urllib.request.urlopen(req, timeout=300).read()
+    call("PATCH", f"v1/appPreviews/{prev['id']}", {"data": {"type": "appPreviews", "id": prev["id"], "attributes": {
+        "uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+    print("uploaded preview", name)
+
+
 def build(number):
     app, _, version = ids()
     builds = call("GET", f"v1/builds?filter[app]={app}&filter[version]={number}")["data"]
@@ -194,6 +219,8 @@ if __name__ == "__main__":
         price()
     elif step == "screenshots":
         screenshots(sys.argv[2], *(sys.argv[3:4]))
+    elif step == "preview":
+        preview(sys.argv[2], *(sys.argv[3:4]))
     elif step == "build":
         build(sys.argv[2])
     elif step == "review":

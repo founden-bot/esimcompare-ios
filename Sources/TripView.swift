@@ -20,9 +20,11 @@ struct TripView: View {
     private var request: String { "\(destination.slug)|\(days)|\(gb)" }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 tripControls
+                    .id("top")
                 if loading && result == nil {
                     loadingCard
                 } else if let failure, result == nil {
@@ -37,6 +39,21 @@ struct TripView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 32)
+        }
+        .task {
+            guard demoTour else { return }
+            await pause(4.5)
+            withAnimation { gb = 10 }
+            await pause(3.0)
+            for _ in 0..<3 {
+                days += 1
+                await pause(0.35)
+            }
+            await pause(3.0)
+            withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo("more", anchor: .top) }
+            await pause(4.0)
+            withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo("top", anchor: .top) }
+        }
         }
         .background(Color(.systemGroupedBackground))
         .refreshable { await load() }
@@ -129,6 +146,7 @@ struct TripView: View {
             }
             if !r.cheapest.isEmpty {
                 sectionTitle("More plans that fit, cheapest first")
+                    .id("more")
                 ForEach(r.cheapest) { plan in
                     PlanCard(plan: plan, highlight: false)
                 }

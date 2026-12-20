@@ -118,6 +118,18 @@ struct DestinationsView: View {
             }
         }
         .task { if all.isEmpty { await load() } }
+        .task {
+            guard demoTour else { return }
+            await pause(2.5)
+            for ch in "Japan" {
+                query.append(ch)
+                await pause(0.22)
+            }
+            await pause(0.9)
+            if let japan = (all.isEmpty ? Destination.fallback : all).first(where: { $0.slug == "japan" }) {
+                path.append(Route.trip(japan, days: 7, gb: 5))
+            }
+        }
         .refreshable { await load() }
     }
 

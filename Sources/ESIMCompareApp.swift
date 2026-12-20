@@ -13,6 +13,13 @@ struct ESIMCompareApp: App {
     }
 }
 
+/// `-demoTour` at launch plays a short scripted walk through the app (the App Store preview video is recorded from it).
+let demoTour = ProcessInfo.processInfo.arguments.contains("-demoTour")
+
+func pause(_ seconds: Double) async {
+    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+}
+
 enum Brand {
     /// The one brand colour (electric lime #CDFD02), used only as a fill with black on top.
     static let lime = Color(red: 0xCD / 255, green: 0xFD / 255, blue: 0x02 / 255)
