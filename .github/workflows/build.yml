@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-# Two jobs, so slow screenshots never hold up the app file. Intel runners: GitHub was so short of Apple-chip ones on
+# Separate jobs, so slow screenshots never hold up the app file and Linux does what needs no Mac. Intel runners: GitHub was so short of Apple-chip ones on
 # 22 Dec 2026 that a build waited 25 minutes and was dropped; both images carry the same Xcode.
 env:
   GH_TOKEN: ${{ github.token }}
@@ -20,7 +20,7 @@ jobs:
       - name: Select Xcode
         run: ./scripts/select-xcode.sh
       - name: Tools
-        run: brew install xcodegen
+        run: ./scripts/get-xcodegen.sh
       - name: App icon
         run: swift scripts/make-icon.swift Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
       - name: Project
@@ -49,7 +49,7 @@ jobs:
       - name: Select Xcode
         run: ./scripts/select-xcode.sh
       - name: Tools
-        run: brew install xcodegen ffmpeg
+        run: ./scripts/get-xcodegen.sh
       - name: Project
         run: |
           swift scripts/make-icon.swift Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
@@ -68,9 +68,22 @@ jobs:
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER}, its App Store screenshots and app preview." || true
           gh release upload "$TAG" build/screenshots/*.png build/store/*.png --clobber
-      - name: App preview video (two takes; a simulator system banner can land in either, keep the clean one)
+      - name: App preview recordings (two takes; a simulator system banner can land in either, keep the clean one)
         run: |
           sleep 45
-          ./scripts/preview.sh -a
-          ./scripts/preview.sh -b
+          ./scripts/preview-record.sh -a
+          ./scripts/preview-record.sh -b
+          gh release upload "$TAG" build/preview-raw-a.mov build/preview-raw-b.mov --clobber
+  preview:
+    needs: pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Encode the App Store previews
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p build && gh release download "$TAG" --pattern 'preview-raw-*.mov' --dir build
+          ./scripts/preview-encode.sh -a
+          ./scripts/preview-encode.sh -b
           gh release upload "$TAG" build/preview-a.mp4 build/preview-b.mp4 $(ls build/preview-sheet-*.png 2>/dev/null) --clobber
