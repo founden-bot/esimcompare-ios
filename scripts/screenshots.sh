@@ -18,8 +18,8 @@ APP=build/sim/Build/Products/Release-iphonesimulator/ESIMCompare.app
 xcrun simctl install "$DEVICE" "$APP"
 shot() { xcrun simctl launch --terminate-running-process "$DEVICE" co.esimcompare.app "$@"; sleep 14; }
 shot; xcrun simctl io "$DEVICE" screenshot build/screenshots/01-destinations.png
-shot -openDestination japan; xcrun simctl io "$DEVICE" screenshot build/screenshots/02-japan.png
-shot -openDestination united-states; xcrun simctl io "$DEVICE" screenshot build/screenshots/03-united-states.png
-shot -openDestination thailand; xcrun simctl io "$DEVICE" screenshot build/screenshots/04-thailand.png
+shot -openDestination jp; xcrun simctl io "$DEVICE" screenshot build/screenshots/02-japan.png
+shot -openDestination us; xcrun simctl io "$DEVICE" screenshot build/screenshots/03-united-states.png
+shot -openDestination th; xcrun simctl io "$DEVICE" screenshot build/screenshots/04-thailand.png
 shot -openInstall -sampleCode; xcrun simctl io "$DEVICE" screenshot build/screenshots/05-install.png
 sips -g pixelWidth -g pixelHeight build/screenshots/*.png

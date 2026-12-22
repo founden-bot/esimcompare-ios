@@ -23,11 +23,12 @@ struct Destination: Identifiable, Hashable, Codable {
 
 extension Destination {
     /// Shown only when the live destination list cannot be read.
+    /// Its slugs are the site's own (a country's ISO code in lowercase), so a trip saved from it is the same trip later.
     static let fallback: [Destination] = [
-        ("Japan", "japan", "JP"), ("United States", "united-states", "US"), ("Thailand", "thailand", "TH"),
-        ("United Kingdom", "united-kingdom", "GB"), ("Turkey", "turkey", "TR"), ("France", "france", "FR"),
-        ("Italy", "italy", "IT"), ("Spain", "spain", "ES"), ("Mexico", "mexico", "MX"),
-        ("United Arab Emirates", "united-arab-emirates", "AE"), ("South Korea", "south-korea", "KR"),
+        ("Japan", "jp", "JP"), ("United States", "us", "US"), ("Thailand", "th", "TH"),
+        ("United Kingdom", "gb", "GB"), ("Türkiye", "tr", "TR"), ("France", "fr", "FR"),
+        ("Italy", "it", "IT"), ("Spain", "es", "ES"), ("Mexico", "mx", "MX"),
+        ("United Arab Emirates", "ae", "AE"), ("South Korea", "kr", "KR"),
         ("Europe", "europe", ""),
     ].map { Destination(name: $0.0, slug: $0.1, iso2: $0.2, region: "", plans: 0, providers: 0) }
 }

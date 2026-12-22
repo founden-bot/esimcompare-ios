@@ -10,10 +10,10 @@ Usage: asc.py <step> [args]   (FOUNDEN_BACKEND_URL, FOUNDEN_COMPANY_ID, FOUNDEN_
   review <phone>          review contact details + notes
   notes                   the review notes alone (the contact stays as saved)
   locales                 the English storefront listings beyond en-US (listing.json "locales"), each with its own keywords
-  submit                  submits version 1.0 for review
+  submit                  sends version 1.0 to App Review, again when it was rejected
 The listing text lives in listing.json beside this file.
 """
-import hashlib, json, os, sys, urllib.request, urllib.error
+import hashlib, json, os, sys, time, urllib.request, urllib.error
 
 BASE = f"{os.environ['FOUNDEN_BACKEND_URL']}/enterprise/companies/{os.environ['FOUNDEN_COMPANY_ID']}/app-store/api/"
 TOKEN = os.environ["FOUNDEN_API_TOKEN"]
@@ -223,13 +223,31 @@ def locales():
 
 
 def submit():
+    """Sends version 1.0 to App Review. A rejected submission stays open (UNRESOLVED_ISSUES) and Apple takes no second one
+    beside it, so that one is sent again; where Apple refuses that, it is cancelled and a new one made."""
     app, _, version = ids()
+    ready = {"data": {"type": "reviewSubmissions", "attributes": {"submitted": True}}}
+    rejected = [r for r in call("GET", f"v1/reviewSubmissions?filter[app]={app}&filter[platform]=IOS")["data"]
+                if r["attributes"].get("state") == "UNRESOLVED_ISSUES"]
+    for r in rejected:
+        try:
+            done = call("PATCH", f"v1/reviewSubmissions/{r['id']}", {"data": {**ready["data"], "id": r["id"]}})
+            print("submitted again", r["id"], done["data"]["attributes"].get("state"))
+            return
+        except SystemExit as why:
+            print("Apple does not take it again, cancelling it:", str(why)[:600])
+            call("PATCH", f"v1/reviewSubmissions/{r['id']}", {"data": {"type": "reviewSubmissions", "id": r["id"], "attributes": {"canceled": True}}})
+    for _ in range(12):  # a cancelled submission takes a moment to let go of the version
+        state = call("GET", f"v1/appStoreVersions/{version}")["data"]["attributes"].get("appStoreState")
+        if not rejected or state in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "READY_FOR_REVIEW"):
+            break
+        time.sleep(5)
     sub = call("POST", "v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
           "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
     call("POST", "v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
         "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
         "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}})
-    done = call("PATCH", f"v1/reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}})
+    done = call("PATCH", f"v1/reviewSubmissions/{sub['id']}", {"data": {**ready["data"], "id": sub["id"]}})
     print("submitted", sub["id"], done["data"]["attributes"].get("state"))
 
 

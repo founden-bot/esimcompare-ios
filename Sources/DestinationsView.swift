@@ -43,8 +43,7 @@ struct DestinationsView: View {
     @State private var openedFromLaunch = false
 
     /// The places most travellers on eSIMCompare look up, shown first while nothing is typed.
-    private let popularSlugs = ["japan", "united-states", "thailand", "united-kingdom", "turkey", "france", "italy",
-                                "spain", "mexico", "united-arab-emirates", "south-korea", "europe"]
+    private let popularSlugs = ["jp", "us", "th", "gb", "tr", "fr", "it", "es", "mx", "ae", "kr", "europe"]
 
     private var matches: [Destination] {
         let q = query.trimmingCharacters(in: .whitespaces).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
@@ -136,7 +135,7 @@ struct DestinationsView: View {
                 await pause(0.22)
             }
             await pause(0.9)
-            if let japan = (all.isEmpty ? Destination.fallback : all).first(where: { $0.slug == "japan" }) {
+            if let japan = (all.isEmpty ? Destination.fallback : all).first(where: { $0.slug == "jp" }) {
                 path.append(Route.trip(japan, days: 7, gb: 5))
             }
         }
