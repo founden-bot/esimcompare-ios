@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths-ignore: ["store/**", "README.md"]
   workflow_dispatch:
+    inputs:
+      pictures_runner:
+        description: "Runner for the simulator pictures (macos-26 is faster when GitHub has Apple-chip runners free)"
+        default: macos-26-intel
 permissions:
   contents: write
 # Separate jobs, so slow screenshots never hold up the app file and Linux does what needs no Mac. Intel runners: GitHub was so short of Apple-chip ones on
@@ -42,7 +46,7 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Build ${GITHUB_RUN_NUMBER}" --notes "Unsigned iPhone build ${GITHUB_RUN_NUMBER}, its App Store screenshots and app preview." || true
           gh release upload "$TAG" build/ESIMCompare.ipa Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png --clobber
   pictures:
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.pictures_runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
