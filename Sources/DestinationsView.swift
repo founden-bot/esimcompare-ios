@@ -39,7 +39,6 @@ struct DestinationsView: View {
     @State private var all: [Destination] = []
     @State private var query = ""
     @State private var loading = true
-    @State private var failure: String?
     @State private var openedFromLaunch = false
 
     /// The places most travellers on eSIMCompare look up, shown first while nothing is typed.
@@ -97,12 +96,6 @@ struct DestinationsView: View {
                         ProgressView()
                         Text("Loading destinations").foregroundStyle(.secondary)
                     }
-                } else if let failure {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(failure).foregroundStyle(.secondary)
-                        Button("Try again") { Task { await load() } }
-                            .buttonStyle(LimeButtonStyle())
-                    }
                 } else if matches.isEmpty {
                     Text("No destination matches \"\(query)\".").foregroundStyle(.secondary)
                 } else {
@@ -139,7 +132,7 @@ struct DestinationsView: View {
                 path.append(Route.trip(japan, days: 7, gb: 5))
             }
         }
-        .refreshable { await load() }
+        .refreshable { await Task { await load() }.value }
     }
 
     private func tripLine(_ trip: SavedTrip) -> String {
@@ -150,12 +143,15 @@ struct DestinationsView: View {
 
     private func load() async {
         loading = all.isEmpty
-        failure = nil
         do {
             all = try await API.destinations()
             openLaunchDestination()
         } catch {
-            if all.isEmpty { failure = error.localizedDescription }
+            // The comparison still answers for the most travelled places, so a list that fails to load never blocks a trip.
+            if all.isEmpty {
+                all = Destination.fallback
+                openLaunchDestination()
+            }
         }
         loading = false
     }

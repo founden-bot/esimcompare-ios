@@ -34,13 +34,14 @@ enum API {
     }
 
     static func destinations() async throws -> [Destination] {
-        do {
-            let data = try await get("/api/v1/destinations")
-            return try JSONDecoder().decode(DestinationList.self, from: data).destinations
-        } catch {
-            // The comparison itself still answers for any place by name, so a list that fails to load never blocks a trip.
-            return Destination.fallback
-        }
+        let data = try await get("/api/v1/destinations")
+        return try JSONDecoder().decode(DestinationList.self, from: data).destinations
+    }
+
+    /// What the traveller reads when a load fails: the phone's own words for no connection, never "cancelled".
+    static func message(_ error: Error) -> String {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { return "The plans did not finish loading." }
+        return error.localizedDescription
     }
 
     static func compare(_ destination: Destination, days: Int, gb: Int) async throws -> Comparison {

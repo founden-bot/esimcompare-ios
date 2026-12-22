@@ -8,6 +8,7 @@ struct TripView: View {
     @EnvironmentObject private var store: TripStore
     @State private var result: Comparison?
     @State private var loading = false
+    @State private var loadCount = 0
     @State private var failure: String?
     @State private var remind = false
     @State private var departure = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
@@ -29,9 +30,7 @@ struct TripView: View {
                 tripControls
                     .id("top")
                 reminderCard
-                if loading && result == nil {
-                    loadingCard
-                } else if let failure, result == nil {
+                if let failure, result == nil {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(failure).foregroundStyle(.secondary)
                         Button("Try again") { Task { await load() } }.buttonStyle(LimeButtonStyle())
@@ -49,6 +48,8 @@ struct TripView: View {
                             }
                         }
                         .animation(.easeInOut(duration: 0.2), value: loading)
+                } else {
+                    loadingCard
                 }
             }
             .padding(.horizontal)
@@ -70,7 +71,7 @@ struct TripView: View {
         }
         }
         .background(Color(.systemGroupedBackground))
-        .refreshable { await load() }
+        .refreshable { await Task { await load() }.value }  // its own task: SwiftUI cancels the refresh when the view redraws
         .navigationTitle("\(destination.flag) \(destination.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -246,15 +247,19 @@ struct TripView: View {
         Text(text).font(.headline).padding(.top, 6)
     }
 
+    /// Only the newest load speaks: changing the days or the data stops the one before it, whose end shows nothing.
     private func load() async {
+        loadCount += 1
+        let mine = loadCount, asked = request
         loading = true
         failure = nil
         do {
-            result = try await API.compare(destination, days: days, gb: gb)
+            let answer = try await API.compare(destination, days: days, gb: gb)
+            if mine == loadCount { result = answer }
         } catch {
-            if !(error is CancellationError) { failure = error.localizedDescription }
+            if mine == loadCount, asked == request { failure = API.message(error) }
         }
-        loading = false
+        if mine == loadCount { loading = false }
     }
 }
 
