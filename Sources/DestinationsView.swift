@@ -6,19 +6,29 @@ enum Route: Hashable {
 }
 
 struct RootView: View {
+    private enum Tab { case compare, install }
     @State private var path = NavigationPath()
+    /// `-openInstall` at launch opens the second tab (used for the App Store screenshots).
+    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-openInstall") ? .install : .compare
 
     var body: some View {
-        NavigationStack(path: $path) {
-            DestinationsView(path: $path)
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .trip(let destination, let days, let gb):
-                        TripView(destination: destination, days: days, gb: gb)
-                    case .about:
-                        AboutView()
+        TabView(selection: $tab) {
+            NavigationStack(path: $path) {
+                DestinationsView(path: $path)
+                    .navigationDestination(for: Route.self) { route in
+                        switch route {
+                        case .trip(let destination, let days, let gb):
+                            TripView(destination: destination, days: days, gb: gb)
+                        case .about:
+                            AboutView()
+                        }
                     }
-                }
+            }
+            .tabItem { Label("Compare", systemImage: "magnifyingglass") }
+            .tag(Tab.compare)
+            NavigationStack { InstallView() }
+                .tabItem { Label("Install", systemImage: "simcard") }
+                .tag(Tab.install)
         }
     }
 }
@@ -56,7 +66,7 @@ struct DestinationsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Where are you travelling?")
                             .font(.title2.weight(.bold))
-                        Text("Compare travel eSIM data plans from dozens of sellers for your exact trip, with live prices and discount codes.")
+                        Text("Compare travel eSIM data plans from dozens of sellers for your exact trip, then install the one you choose.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -66,7 +76,7 @@ struct DestinationsView: View {
                     Section("Your trips") {
                         ForEach(store.trips) { trip in
                             NavigationLink(value: Route.trip(trip.destination, days: trip.days, gb: trip.gb)) {
-                                DestinationRow(destination: trip.destination, detail: "\(trip.days) days · \(trip.gb) GB")
+                                DestinationRow(destination: trip.destination, detail: tripLine(trip))
                             }
                         }
                         .onDelete { store.remove(atOffsets: $0) }
@@ -92,7 +102,7 @@ struct DestinationsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(failure).foregroundStyle(.secondary)
                         Button("Try again") { Task { await load() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(LimeButtonStyle())
                     }
                 } else if matches.isEmpty {
                     Text("No destination matches \"\(query)\".").foregroundStyle(.secondary)
@@ -131,6 +141,12 @@ struct DestinationsView: View {
             }
         }
         .refreshable { await load() }
+    }
+
+    private func tripLine(_ trip: SavedTrip) -> String {
+        let need = "\(trip.days) days · \(trip.gb) GB"
+        guard let departure = trip.departure else { return need }
+        return "\(departure.formatted(.dateTime.day().month(.abbreviated))) · \(need)"
     }
 
     private func load() async {

@@ -8,6 +8,7 @@ Usage: asc.py <step> [args]   (FOUNDEN_BACKEND_URL, FOUNDEN_COMPANY_ID, FOUNDEN_
   screenshots <dir>       uploads the PNGs in <dir> (sorted; the release's store-*.png, captioned) to the 6.9"/6.7" iPhone slot of en-US
   build <build number>    attaches that processed build to version 1.0
   review <phone>          review contact details + notes
+  notes                   the review notes alone (the contact stays as saved)
   locales                 the English storefront listings beyond en-US (listing.json "locales"), each with its own keywords
   submit                  submits version 1.0 for review
 The listing text lives in listing.json beside this file.
@@ -53,17 +54,31 @@ def listing():
         "primaryCategory": {"data": {"type": "appCategories", "id": "TRAVEL"}},
         "secondaryCategory": {"data": {"type": "appCategories", "id": "UTILITIES"}}}}})
     age = call("GET", f"v1/appInfos/{info}/ageRatingDeclaration")["data"]
+    none_fields = {
+        "alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated",
+        "gunsOrOtherWeapons", "horrorOrFearThemes", "matureOrSuggestiveThemes",
+        "medicalOrTreatmentInformation", "profanityOrCrudeHumor",
+        "sexualContentGraphicAndNudity", "sexualContentOrNudity",
+        "violenceCartoonOrFantasy", "violenceRealistic",
+        "violenceRealisticProlongedGraphicOrSadistic",
+    }
+    bool_fields = {
+        "advertising", "ageAssurance", "datingAndRelationships", "gambling",
+        "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls",
+        "sharedLocation", "socialMedia", "socialMediaAgeRestricted",
+        "unrestrictedWebAccess", "userGeneratedContent",
+    }
     attrs = {}
-    for k, v in age["attributes"].items():
-        if isinstance(v, bool):
-            attrs[k] = False
-        elif isinstance(v, str) and k not in ("kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride"):
+    for k in age["attributes"]:
+        if k in none_fields:
             attrs[k] = "NONE"
+        elif k in bool_fields:
+            attrs[k] = False
     call("PATCH", f"v1/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": attrs}})
     for loc in call("GET", f"v1/appInfos/{info}/appInfoLocalizations")["data"]:
         if loc["attributes"]["locale"] == "en-US":
             call("PATCH", f"v1/appInfoLocalizations/{loc['id']}", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": {
-                "subtitle": META["subtitle"], "privacyPolicyUrl": META["privacyPolicyUrl"]}}})
+                "name": META["name"], "subtitle": META["subtitle"], "privacyPolicyUrl": META["privacyPolicyUrl"]}}})
     call("PATCH", f"v1/appStoreVersions/{version}", {"data": {"type": "appStoreVersions", "id": version, "attributes": {
         "copyright": META["copyright"]}}})
     for loc in call("GET", f"v1/appStoreVersions/{version}/appStoreVersionLocalizations")["data"]:
@@ -177,10 +192,16 @@ def review(phone):
     print("review details set")
 
 
+def notes():
+    _, _, version = ids()
+    cur = call("GET", f"v1/appStoreVersions/{version}/appStoreReviewDetail")["data"]
+    call("PATCH", f"v1/appStoreReviewDetails/{cur['id']}", {"data": {"type": "appStoreReviewDetails", "id": cur["id"], "attributes": {"notes": META["reviewNotes"]}}})
+    print("review notes set")
+
+
 def locales():
     _, info, version = ids()
     have_info = {l["attributes"]["locale"]: l["id"] for l in call("GET", f"v1/appInfos/{info}/appInfoLocalizations")["data"]}
-    have_ver = {l["attributes"]["locale"]: l["id"] for l in call("GET", f"v1/appStoreVersions/{version}/appStoreVersionLocalizations")["data"]}
     for locale, extra in META.get("locales", {}).items():
         info_attrs = {"name": META["name"], "subtitle": META["subtitle"], "privacyPolicyUrl": META["privacyPolicyUrl"]}
         if locale in have_info:
@@ -188,6 +209,9 @@ def locales():
         else:
             call("POST", "v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations", "attributes": {"locale": locale, **info_attrs},
                  "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info}}}}})
+    # Re-fetch after appInfoLocalizations: Apple auto-creates matching version localizations when adding an appInfo locale.
+    have_ver = {l["attributes"]["locale"]: l["id"] for l in call("GET", f"v1/appStoreVersions/{version}/appStoreVersionLocalizations")["data"]}
+    for locale, extra in META.get("locales", {}).items():
         ver_attrs = {"description": META["description"], "keywords": extra["keywords"],
                      "promotionalText": extra["promotionalText"], "supportUrl": META["supportUrl"], "marketingUrl": META["marketingUrl"]}
         if locale in have_ver:
@@ -225,6 +249,8 @@ if __name__ == "__main__":
         build(sys.argv[2])
     elif step == "review":
         review(sys.argv[2])
+    elif step == "notes":
+        notes()
     elif step == "locales":
         locales()
     elif step == "submit":

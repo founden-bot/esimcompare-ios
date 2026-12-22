@@ -11,7 +11,7 @@ struct AboutView: View {
                 Text(Brand.partnerLine).foregroundStyle(.secondary)
             }
             Section("Privacy") {
-                Text("This app has no accounts, ads or tracking. Your saved trips stay on this iPhone.")
+                Text("This app has no accounts, ads or tracking. Your saved trips, reminders and eSIM codes stay on this iPhone.")
                 Link("Privacy policy", destination: URL(string: "https://esimcompare.co/legal/privacy")!)
             }
             Section {

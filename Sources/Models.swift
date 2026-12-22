@@ -111,5 +111,7 @@ struct SavedTrip: Codable, Identifiable, Hashable {
     let destination: Destination
     var days: Int
     var gb: Int
+    /// The day the traveller flies, when they asked for a reminder (absent in trips saved without one).
+    var departure: Date? = nil
     var id: String { destination.slug }
 }

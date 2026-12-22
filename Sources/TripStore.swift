@@ -13,7 +13,9 @@ final class TripStore: ObservableObject {
         }
     }
 
-    func isSaved(_ destination: Destination) -> Bool { trips.contains { $0.id == destination.slug } }
+    func isSaved(_ destination: Destination) -> Bool { trip(to: destination) != nil }
+
+    func trip(to destination: Destination) -> SavedTrip? { trips.first { $0.id == destination.slug } }
 
     func save(_ trip: SavedTrip) {
         trips.removeAll { $0.id == trip.id }
@@ -23,10 +25,12 @@ final class TripStore: ObservableObject {
 
     func remove(_ destination: Destination) {
         trips.removeAll { $0.id == destination.slug }
+        TripReminder.cancel(destination)
         persist()
     }
 
     func remove(atOffsets offsets: IndexSet) {
+        offsets.map { trips[$0].destination }.forEach(TripReminder.cancel)
         trips.remove(atOffsets: offsets)
         persist()
     }

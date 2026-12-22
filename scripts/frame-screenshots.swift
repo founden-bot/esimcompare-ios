@@ -1,6 +1,6 @@
 // App Store screenshots with a headline: each raw simulator capture (1320 x 2868) set on the brand lime with one line
 // of near-black text above it, the store's 6.9" size. Usage: frame-screenshots <raw dir> <out dir>
-// Captions by file-name prefix; brand: lime #CDFD02 only as a fill, black text on it (site-config generationNotes).
+// Captions by file-name prefix, never about prices, deals or discounts (guideline 2.3.7); brand: lime #CDFD02 only as a fill, black text on it (site-config generationNotes).
 import CoreGraphics
 import CoreText
 import Foundation
@@ -8,10 +8,11 @@ import ImageIO
 import UniformTypeIdentifiers
 
 let captions: [String: String] = [
-    "01": "Every travel eSIM,\ncompared",
+    "01": "Travel eSIMs,\ncompared",
     "02": "Our picks for\nyour exact trip",
-    "03": "Live prices and\ndiscount codes",
-    "04": "Pick your days\nand your data",
+    "03": "Pick your days\nand your data",
+    "04": "Plans that cover\nyour whole trip",
+    "05": "Install it from\nyour QR code",
 ]
 let W = 1320, H = 2868
 let space = CGColorSpace(name: CGColorSpace.sRGB)!

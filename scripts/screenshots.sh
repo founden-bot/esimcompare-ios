@@ -1,5 +1,5 @@
 #!/bin/bash
-# App Store screenshots from the iPhone simulator (6.9" Pro Max, 1320 x 2868): the destination list and two trips.
+# App Store screenshots from the iPhone simulator (6.9" Pro Max, 1320 x 2868): the destination list, three trips and the install tab.
 set -euo pipefail
 mkdir -p build/screenshots
 DEVICE=$(xcrun simctl list devices available -j | python3 -c '
@@ -21,4 +21,5 @@ shot; xcrun simctl io "$DEVICE" screenshot build/screenshots/01-destinations.png
 shot -openDestination japan; xcrun simctl io "$DEVICE" screenshot build/screenshots/02-japan.png
 shot -openDestination united-states; xcrun simctl io "$DEVICE" screenshot build/screenshots/03-united-states.png
 shot -openDestination thailand; xcrun simctl io "$DEVICE" screenshot build/screenshots/04-thailand.png
+shot -openInstall -sampleCode; xcrun simctl io "$DEVICE" screenshot build/screenshots/05-install.png
 sips -g pixelWidth -g pixelHeight build/screenshots/*.png

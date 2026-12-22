@@ -9,6 +9,9 @@ struct TripView: View {
     @State private var result: Comparison?
     @State private var loading = false
     @State private var failure: String?
+    @State private var remind = false
+    @State private var departure = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
+    @State private var reminderNote: String?
 
     init(destination: Destination, days: Int, gb: Int) {
         self.destination = destination
@@ -25,12 +28,13 @@ struct TripView: View {
             VStack(alignment: .leading, spacing: 18) {
                 tripControls
                     .id("top")
+                reminderCard
                 if loading && result == nil {
                     loadingCard
                 } else if let failure, result == nil {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(failure).foregroundStyle(.secondary)
-                        Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent)
+                        Button("Try again") { Task { await load() } }.buttonStyle(LimeButtonStyle())
                     }
                     .padding()
                 } else if let result {
@@ -72,8 +76,13 @@ struct TripView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    if store.isSaved(destination) { store.remove(destination) }
-                    else { store.save(SavedTrip(destination: destination, days: days, gb: gb)) }
+                    if store.isSaved(destination) {
+                        store.remove(destination)
+                        remind = false
+                        reminderNote = nil
+                    } else {
+                        store.save(currentTrip)
+                    }
                 } label: {
                     Image(systemName: store.isSaved(destination) ? "bookmark.fill" : "bookmark")
                 }
@@ -84,7 +93,13 @@ struct TripView: View {
             try? await Task.sleep(nanoseconds: 250_000_000)
             if Task.isCancelled { return }
             await load()
-            if store.isSaved(destination) { store.save(SavedTrip(destination: destination, days: days, gb: gb)) }
+            if store.isSaved(destination) { store.save(currentTrip) }
+        }
+        .onAppear {
+            if let saved = store.trip(to: destination)?.departure, saved > Date() {
+                departure = saved
+                remind = true
+            }
         }
     }
 
@@ -108,7 +123,7 @@ struct TripView: View {
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 8)
                                     .background(gb == option ? Brand.lime : Color(.secondarySystemBackground), in: Capsule())
-                                    .foregroundStyle(.black)
+                                    .foregroundStyle(gb == option ? Color.black : Color.primary)
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(gb == option ? .isSelected : [])
@@ -123,6 +138,49 @@ struct TripView: View {
         .padding()
         .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.top, 8)
+    }
+
+    private var currentTrip: SavedTrip {
+        SavedTrip(destination: destination, days: days, gb: gb, departure: remind ? departure : nil)
+    }
+
+    /// Saves the trip with its flight date and sets a reminder on this iPhone, so the eSIM is installed before leaving.
+    private var reminderCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("Remind me before I fly", isOn: Binding(get: { remind }, set: { on in
+                remind = on
+                Task { await updateReminder() }
+            }))
+            if remind {
+                DatePicker("I fly on", selection: Binding(get: { departure }, set: { day in
+                    departure = day
+                    Task { await updateReminder() }
+                }), in: Date()..., displayedComponents: .date)
+            }
+            if let reminderNote {
+                Text(reminderNote).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding()
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func updateReminder() async {
+        guard remind else {
+            TripReminder.cancel(destination)
+            reminderNote = nil
+            if store.isSaved(destination) { store.save(currentTrip) }
+            return
+        }
+        store.save(currentTrip)
+        switch await TripReminder.schedule(currentTrip) {
+        case .scheduled(let at):
+            reminderNote = "Trip saved. We remind you on \(at.formatted(.dateTime.weekday(.wide).day().month(.wide))) to install your eSIM."
+        case .tooSoon:
+            reminderNote = "Trip saved. You fly today, so install your eSIM now while you have Wi-Fi."
+        case .notAllowed:
+            reminderNote = "Trip saved. Notifications are off for eSIMCompare: turn them on in Settings to get the reminder."
+        }
     }
 
     private var loadingCard: some View {
@@ -258,17 +316,10 @@ struct PlanCard: View {
                 .padding(10)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            Button {
-                openURL(plan.buyURL)
-            } label: {
-                Text("View deal at \(plan.provider)")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(Brand.lime, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .foregroundStyle(.black)
-            }
-            .buttonStyle(.plain)
+            // The plan's own page, whose button continues to the seller. Never /go directly: Safari opens it with no visit
+            // to the site before it, so the host would first show the traveller a "verifying your browser" page.
+            Button("View plan at \(plan.provider)") { openURL(plan.pageURL ?? plan.buyURL) }
+                .buttonStyle(LimeButtonStyle())
         }
         .padding()
         .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
