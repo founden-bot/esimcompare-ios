@@ -9,6 +9,7 @@ Usage: asc.py <step> [args]   (FOUNDEN_BACKEND_URL, FOUNDEN_COMPANY_ID, FOUNDEN_
   build <build number>    attaches that processed build to version 1.0
   review <phone>          review contact details + notes
   notes                   the review notes alone (the contact stays as saved)
+  attach <mp4>            the file App Review reads beside the notes: the screen recording from a physical iPhone
   locales                 the English storefront listings beyond en-US (listing.json "locales"), each with its own keywords
   submit                  sends version 1.0 to App Review, again when it was rejected
 The listing text lives in listing.json beside this file.
@@ -192,6 +193,26 @@ def review(phone):
     print("review details set")
 
 
+def attach(path):
+    """The file App Review reads beside the notes (the screen recording from a physical iPhone), replacing an earlier one."""
+    _, _, version = ids()
+    detail = call("GET", f"v1/appStoreVersions/{version}/appStoreReviewDetail")["data"]["id"]
+    for old in call("GET", f"v1/appStoreReviewDetails/{detail}/appStoreReviewAttachments")["data"]:
+        call("DELETE", f"v1/appStoreReviewAttachments/{old['id']}")
+    data = open(path, "rb").read()
+    made = call("POST", "v1/appStoreReviewAttachments", {"data": {"type": "appStoreReviewAttachments",
+           "attributes": {"fileName": os.path.basename(path), "fileSize": len(data)},
+           "relationships": {"appStoreReviewDetail": {"data": {"type": "appStoreReviewDetails", "id": detail}}}}})["data"]
+    for op in made["attributes"]["uploadOperations"]:
+        part = data[op["offset"]:op["offset"] + op["length"]]
+        req = urllib.request.Request(op["url"], data=part, method=op["method"],
+                                     headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
+        urllib.request.urlopen(req, timeout=300).read()
+    call("PATCH", f"v1/appStoreReviewAttachments/{made['id']}", {"data": {"type": "appStoreReviewAttachments", "id": made["id"], "attributes": {
+        "uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+    print("attached for App Review", os.path.basename(path))
+
+
 def notes():
     _, _, version = ids()
     cur = call("GET", f"v1/appStoreVersions/{version}/appStoreReviewDetail")["data"]
@@ -269,6 +290,8 @@ if __name__ == "__main__":
         review(sys.argv[2])
     elif step == "notes":
         notes()
+    elif step == "attach":
+        attach(sys.argv[2])
     elif step == "locales":
         locales()
     elif step == "submit":

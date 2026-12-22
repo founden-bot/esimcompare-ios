@@ -1,5 +1,4 @@
 import CoreImage
-import CoreTelephony
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -42,6 +41,38 @@ struct ActivationCode: Equatable {
     }
 }
 
+/// Whether this iPhone takes an eSIM, by its model. Apple's own check (CTCellularPlanProvisioning) answers only carriers'
+/// apps: without their entitlement it said "no" on an iPhone 15 (22 Dec 2026, a real one), so it is never asked here.
+enum ESIMSupport {
+    case yes, no, unknown
+
+    static let current: ESIMSupport = {
+        var info = utsname()
+        uname(&info)
+        let machine = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        // "iPhone15,4"; in the simulator the model it plays is in the environment.
+        let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine
+        guard model.hasPrefix("iPhone"), let family = Int(model.dropFirst(6).prefix { $0 != "," }) else { return .unknown }
+        return family >= 11 ? .yes : .no  // iPhone11,x are the iPhone XS and XR, the first with eSIM
+    }()
+
+    var title: String {
+        switch self {
+        case .yes: return "This iPhone model supports eSIM"
+        case .no: return "This iPhone model has no eSIM"
+        case .unknown: return "Check that this iPhone supports eSIM"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .yes: return "Some sold in mainland China, Hong Kong and Macao do not. To be sure, dial *#06# in the Phone app: an EID number means eSIM works."
+        case .no: return "A travel eSIM needs an iPhone XS, XR or later."
+        case .unknown: return "iPhone XS, XR and later models do. To be sure, dial *#06# in the Phone app: an EID number means eSIM works."
+        }
+    }
+}
+
 /// Checks the iPhone and installs an eSIM bought from any seller. Everything here happens on the phone: no picture and
 /// no code is sent anywhere by this app.
 struct InstallView: View {
@@ -52,24 +83,21 @@ struct InstallView: View {
     @State private var copied: String?
     @Environment(\.openURL) private var openURL
 
-    /// The simulator the App Store screenshots come from has no eSIM chip, so there the example shows what an iPhone with one says.
-    private let supportsESIM = CTCellularPlanProvisioning().supportsEmbeddedSIM || InstallView.launchCode != nil
+    private let support = ESIMSupport.current
 
     var body: some View {
         List {
             Section("1. Check this iPhone") {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(supportsESIM ? "This iPhone supports eSIM" : "This device did not report eSIM support")
+                        Text(support.title)
                             .font(.body.weight(.medium))
-                        if !supportsESIM {
-                            Text("iPhone XS, XR and later models do. To be sure, dial *#06# in the Phone app: an EID number means eSIM works.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(support.detail)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                 } icon: {
-                    Image(systemName: supportsESIM ? "checkmark.circle.fill" : "questionmark.circle")
+                    Image(systemName: support == .yes ? "checkmark.circle.fill" : support == .no ? "xmark.circle" : "questionmark.circle")
                 }
                 Label {
                     Text("Open Settings, General, About and look for Carrier Lock. \"No SIM restrictions\" means a travel eSIM from any seller will work.")
@@ -105,6 +133,7 @@ struct InstallView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Install your eSIM")
         .onChange(of: pasted) { text in
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
