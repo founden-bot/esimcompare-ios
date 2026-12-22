@@ -1,5 +1,6 @@
 #!/bin/bash
 # App Store screenshots from the iPhone simulator (6.9" Pro Max, 1320 x 2868): the destination list, three trips and the install tab.
+# -storePictures keeps prices off the plan cards: guideline 2.3.7 allows none in store pictures.
 set -euo pipefail
 mkdir -p build/screenshots
 DEVICE=$(xcrun simctl list devices available -j | python3 -c '
@@ -16,7 +17,7 @@ xcodebuild -project ESIMCompare.xcodeproj -scheme ESIMCompare -configuration Rel
   -destination "id=$DEVICE" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -3
 APP=build/sim/Build/Products/Release-iphonesimulator/ESIMCompare.app
 xcrun simctl install "$DEVICE" "$APP"
-shot() { xcrun simctl launch --terminate-running-process "$DEVICE" co.esimcompare.app "$@"; sleep 14; }
+shot() { xcrun simctl launch --terminate-running-process "$DEVICE" co.esimcompare.app -storePictures "$@"; sleep 14; }
 shot; xcrun simctl io "$DEVICE" screenshot build/screenshots/01-destinations.png
 shot -openDestination jp; xcrun simctl io "$DEVICE" screenshot build/screenshots/02-japan.png
 shot -openDestination us; xcrun simctl io "$DEVICE" screenshot build/screenshots/03-united-states.png

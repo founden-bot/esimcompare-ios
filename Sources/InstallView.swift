@@ -53,7 +53,7 @@ struct InstallView: View {
     @Environment(\.openURL) private var openURL
 
     /// The simulator the App Store screenshots come from has no eSIM chip, so there the example shows what an iPhone with one says.
-    private let supportsESIM = CTCellularPlanProvisioning().supportsEmbeddedSIM || launchCode != nil
+    private let supportsESIM = CTCellularPlanProvisioning().supportsEmbeddedSIM || InstallView.launchCode != nil
 
     var body: some View {
         List {

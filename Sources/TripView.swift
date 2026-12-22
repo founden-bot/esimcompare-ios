@@ -274,16 +274,20 @@ struct PlanCard: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(price(plan.shownPrice))
-                        .font(.title3.monospacedDigit().weight(.bold))
-                    if plan.payUsd != nil, plan.payUsd != plan.priceUsd {
-                        Text(price(plan.priceUsd)).font(.caption.monospacedDigit()).strikethrough().foregroundStyle(.secondary)
+                if storePictures {
+                    Text("Price in app").font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(price(plan.shownPrice))
+                            .font(.title3.monospacedDigit().weight(.bold))
+                        if plan.payUsd != nil, plan.payUsd != plan.priceUsd {
+                            Text(price(plan.priceUsd)).font(.caption.monospacedDigit()).strikethrough().foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                if let perGb = plan.pricePerGb, perGb > 0 {
+                if !storePictures, let perGb = plan.pricePerGb, perGb > 0 {
                     detail("dollarsign.circle", "\(price(perGb)) per GB")
                 }
                 if let network = plan.network, !network.isEmpty {
@@ -292,14 +296,14 @@ struct PlanCard: View {
                 if let speed = plan.speedPolicy, !speed.isEmpty {
                     detail("speedometer", speed)
                 }
-                if plan.priceIsEstimate, let note = plan.priceNote {
+                if !storePictures, plan.priceIsEstimate, let note = plan.priceNote {
                     detail("info.circle", note)
                 }
                 if let checked = plan.checked {
                     detail("checkmark.seal", "Price checked \(checked)")
                 }
             }
-            if let code = plan.code {
+            if !storePictures, let code = plan.code {
                 HStack(spacing: 8) {
                     Image(systemName: "tag")
                     Text(plan.codeAutoApplied ? "Discount applied through this link" : "Code \(code)\(plan.codeOff.map { ", \($0)" } ?? "")")

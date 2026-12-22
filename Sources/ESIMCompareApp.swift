@@ -16,6 +16,9 @@ struct ESIMCompareApp: App {
 
 /// `-demoTour` at launch plays a short scripted walk through the app (the App Store preview video is recorded from it).
 let demoTour = ProcessInfo.processInfo.arguments.contains("-demoTour")
+/// True only while our build machine takes the App Store pictures and preview: Apple's guideline 2.3.7 keeps prices out of
+/// both, so the plan cards say where the price sits instead of showing it. A traveller's app always shows every price.
+let storePictures = demoTour || ProcessInfo.processInfo.arguments.contains("-storePictures")
 
 func pause(_ seconds: Double) async {
     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
