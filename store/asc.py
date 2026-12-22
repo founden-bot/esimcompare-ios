@@ -243,20 +243,39 @@ def locales():
         print("locale", locale)
 
 
-def submit():
-    """Sends version 1.0 to App Review. A rejected submission stays open (UNRESOLVED_ISSUES) and Apple takes no second one
-    beside it, so that one is sent again; where Apple refuses that, it is cancelled and a new one made."""
-    app, _, version = ids()
-    ready = {"data": {"type": "reviewSubmissions", "attributes": {"submitted": True}}}
-    rejected = [r for r in call("GET", f"v1/reviewSubmissions?filter[app]={app}&filter[platform]=IOS")["data"]
-                if r["attributes"].get("state") == "UNRESOLVED_ISSUES"]
-    for r in rejected:
+def send(submission):
+    """Hands one submission to App Review. Seconds after a build or a picture changed Apple answers "Version is not ready
+    to be submitted yet, please try again later": that is a wait, never a refusal (22 Dec 2026)."""
+    for turn in range(20):
         try:
-            done = call("PATCH", f"v1/reviewSubmissions/{r['id']}", {"data": {**ready["data"], "id": r["id"]}})
-            print("submitted again", r["id"], done["data"]["attributes"].get("state"))
+            done = call("PATCH", f"v1/reviewSubmissions/{submission}", {"data": {"type": "reviewSubmissions", "id": submission,
+                        "attributes": {"submitted": True}}})
+            print("submitted", submission, done["data"]["attributes"].get("state"))
             return
         except SystemExit as why:
-            print("Apple does not take it again, cancelling it:", str(why)[:600])
+            if "try again later" not in str(why) or turn == 19:
+                raise
+            print("Apple is still preparing the version, asking again in 15 seconds", flush=True)
+            time.sleep(15)
+
+
+def submit():
+    """Sends version 1.0 to App Review. A rejected submission stays open (UNRESOLVED_ISSUES) and Apple takes no second one
+    beside it, so that one is sent again; where Apple refuses that, it is cancelled and a new one made. One that was made
+    and not sent yet (READY_FOR_REVIEW) is the one to send."""
+    app, _, version = ids()
+    held = call("GET", f"v1/reviewSubmissions?filter[app]={app}&filter[platform]=IOS")["data"]
+    waiting = next((r for r in held if r["attributes"].get("state") == "READY_FOR_REVIEW"), None)
+    if waiting:
+        return send(waiting["id"])
+    rejected = [r for r in held if r["attributes"].get("state") == "UNRESOLVED_ISSUES"]
+    for r in rejected:
+        try:
+            return send(r["id"])
+        except SystemExit as why:
+            if "try again later" in str(why):
+                raise
+            print("Apple does not take it again, cancelling it:", str(why)[:1500])
             call("PATCH", f"v1/reviewSubmissions/{r['id']}", {"data": {"type": "reviewSubmissions", "id": r["id"], "attributes": {"canceled": True}}})
     for _ in range(12):  # a cancelled submission takes a moment to let go of the version
         state = call("GET", f"v1/appStoreVersions/{version}")["data"]["attributes"].get("appStoreState")
@@ -268,8 +287,7 @@ def submit():
     call("POST", "v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
         "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
         "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}})
-    done = call("PATCH", f"v1/reviewSubmissions/{sub['id']}", {"data": {**ready["data"], "id": sub["id"]}})
-    print("submitted", sub["id"], done["data"]["attributes"].get("state"))
+    send(sub["id"])
 
 
 if __name__ == "__main__":
